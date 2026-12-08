@@ -11,6 +11,7 @@ import { Gallery } from '@/components/Gallery';
 import { Amenities } from '@/components/Amenities';
 import { Specifications } from '@/components/Specifications';
 import { Location } from '@/components/Location';
+import { LocationExplorer } from '@/components/LocationExplorer';
 import { Developer } from '@/components/Developer';
 import { FinalCta } from '@/components/FinalCta';
 import { Footer } from '@/components/Footer';
@@ -87,6 +88,7 @@ export default function Home() {
         <FloorPlans />
         <Specifications />
         <Location />
+        <LocationExplorer />
         <FinalCta />
         <Developer />
       </main>
