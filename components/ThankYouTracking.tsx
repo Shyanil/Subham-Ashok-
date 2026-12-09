@@ -9,9 +9,9 @@ export function ThankYouTracking() {
   useEffect(() => {
     if (tracked.current) return;
     tracked.current = true;
-    track('thank_you_view', { page_path: '/thank-you', page_location: window.location.href });
+    track('thank_you_view', { page_path: window.location.pathname, page_location: window.location.href });
     const success = consumeLeadSuccess();
-    if (success) track('generate_lead', { ...success, page_path: '/thank-you' });
+    if (success) track('generate_lead', { ...success, page_path: window.location.pathname });
   }, []);
   return null;
 }
