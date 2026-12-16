@@ -1434,21 +1434,6 @@
   }
 }
 
-@keyframes neighbourhood-radar {
-  0% {
-    transform: scale(0.75);
-    opacity: 0.85;
-  }
-  75% {
-    transform: scale(2.8);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.8);
-    opacity: 0;
-  }
-}
-
 /* Guarantee MapLibre markers stay anchored on the map canvas rather than stacking in document flow */
 #location-explorer .maplibregl-marker {
   position: absolute !important;
@@ -1459,10 +1444,6 @@
 
 .neighbourhood-pin-enter {
   animation: neighbourhood-pin-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.neighbourhood-radar-ring {
-  animation: neighbourhood-radar 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .neighbourhood-zoom-slider {
@@ -1537,8 +1518,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .neighbourhood-pin-enter,
-  .neighbourhood-radar-ring {
+  .neighbourhood-pin-enter {
     animation: none !important;
   }
 }

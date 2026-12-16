@@ -1,4 +1,4 @@
-import type { LandmarkCategory, LandmarkItem } from '@/content/landmarksData';
+import { PROJECT_ORIGIN, type LandmarkCategory, type LandmarkItem } from '@/content/landmarksData';
 
 const CATEGORY_ICON_PATHS: Record<LandmarkCategory, string> = {
   Healthcare:
@@ -11,48 +11,49 @@ const CATEGORY_ICON_PATHS: Record<LandmarkCategory, string> = {
     '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
 };
 
-/**
- * Creates the pulsing burgundy-gold radar origin marker for Subham Ashok Heights.
- * Note: The root element intentionally avoids `position: relative` and CSS `transform`
- * so `.maplibregl-marker` (`position: absolute; top: 0; left: 0`) positions it accurately.
- */
+function createPinFrame(size: string) {
+  const teardrop = document.createElement('span');
+  teardrop.dataset.pinTeardrop = 'true';
+  teardrop.className =
+    'relative flex flex-col items-center transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105';
+
+  const circle = document.createElement('span');
+  circle.dataset.pinCircle = 'true';
+  circle.className =
+    `relative grid ${size} place-items-center overflow-hidden rounded-full border-[3px] border-[#C5A059] bg-[#261110] shadow-[0_12px_26px_-6px_rgba(24,11,10,0.68)] transition-all duration-300`;
+
+  const pointer = document.createElement('span');
+  pointer.dataset.pinPointer = 'true';
+  pointer.className =
+    '-mt-[2px] h-0 w-0 border-x-[7px] border-t-[10px] border-x-transparent border-t-[#C5A059] drop-shadow-[0_4px_4px_rgba(24,11,10,0.45)] transition-colors duration-200';
+
+  teardrop.append(circle, pointer);
+  return { teardrop, circle };
+}
+
 export function createProjectOriginElement(onClick: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.ariaLabel = 'Subham Ashok Heights — Project Site';
-  button.className = 'group cursor-pointer border-0 bg-transparent p-0 focus:outline-none';
+  button.ariaLabel = `${PROJECT_ORIGIN.name} — Project Site`;
+  button.className = 'group cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A059]';
 
   const inner = document.createElement('span');
   inner.className = 'relative flex flex-col items-center';
 
   const pill = document.createElement('span');
   pill.className =
-    'relative mb-2 flex items-center gap-2 whitespace-nowrap rounded-full border border-[#C5A059] bg-[#261110]/95 px-3.5 py-1.5 text-[11px] font-bold tracking-[0.14em] text-[#FFF8EB] shadow-[0_10px_28px_-6px_rgba(24,11,10,0.55)] backdrop-blur-md transition-transform duration-200 group-hover:scale-105';
+    'mb-1.5 whitespace-nowrap rounded-full border border-[#C5A059] bg-[#261110]/95 px-2.5 py-0.5 text-[11px] font-semibold tracking-tight text-[#FFF8EB] shadow-[0_6px_18px_rgba(24,11,10,0.45)] backdrop-blur-md';
+  pill.textContent = PROJECT_ORIGIN.name;
 
-  const dotBadge = document.createElement('span');
-  dotBadge.className = 'size-2 shrink-0 rounded-full bg-[#C5A059] shadow-[0_0_8px_#C5A059]';
-
-  const text = document.createElement('span');
-  text.textContent = 'SUBHAM ASHOK HEIGHTS';
-  pill.append(dotBadge, text);
-
-  const radarWrap = document.createElement('span');
-  radarWrap.className = 'relative grid size-7 place-items-center';
-
-  const ring1 = document.createElement('span');
-  ring1.className =
-    'neighbourhood-radar-ring absolute inset-0 rounded-full bg-[#C5A059]/60';
-  const ring2 = document.createElement('span');
-  ring2.className =
-    'neighbourhood-radar-ring absolute inset-0 rounded-full bg-[#6B2D2B]/55';
-  ring2.style.animationDelay = '1.2s';
-
-  const core = document.createElement('span');
-  core.className =
-    'relative size-4 rounded-full border-[2.5px] border-[#C5A059] bg-[#6B2D2B] shadow-[0_0_16px_rgba(197,160,89,0.9)]';
-
-  radarWrap.append(ring1, ring2, core);
-  inner.append(pill, radarWrap);
+  const { teardrop, circle } = createPinFrame('size-14');
+  const logo = document.createElement('img');
+  logo.src = '/brand/ashok-heights-logo.webp';
+  logo.alt = '';
+  logo.width = 480;
+  logo.height = 210;
+  logo.className = 'h-auto w-[42px] object-contain';
+  circle.append(logo);
+  inner.append(pill, teardrop);
   button.append(inner);
 
   button.addEventListener('click', (event) => {
@@ -76,6 +77,7 @@ export function createLandmarkPinElement(
   button.type = 'button';
   button.title = landmark.name;
   button.setAttribute('aria-label', `${landmark.name}, ${landmark.distanceKm} km`);
+  button.dataset.labelHidden = 'true';
   button.className =
     'group cursor-pointer border-0 bg-transparent p-0 transition-[opacity,filter] duration-300 hover:!z-50 focus:outline-none focus-visible:!z-50';
 
@@ -88,18 +90,9 @@ export function createLandmarkPinElement(
   title.dataset.pinTitle = 'true';
   title.textContent = landmark.name;
   title.className =
-    'mb-1.5 max-w-[164px] truncate rounded-full border border-[#C5A059]/40 bg-[#261110]/95 px-2.5 py-0.5 text-[11px] font-semibold tracking-tight text-[#FFF8EB] shadow-[0_6px_18px_rgba(24,11,10,0.45)] backdrop-blur-md transition-all duration-200 group-hover:!scale-100 group-hover:!opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#261110] group-focus-visible:!scale-100 group-focus-visible:!opacity-100 group-data-[label-hidden=true]:pointer-events-none group-data-[label-hidden=true]:scale-95 group-data-[label-hidden=true]:opacity-0';
+    'mb-1.5 max-w-[164px] rounded-full border border-[#C5A059]/40 bg-[#261110]/95 px-2.5 py-0.5 text-center text-[11px] font-semibold leading-tight tracking-tight text-[#FFF8EB] shadow-[0_6px_18px_rgba(24,11,10,0.45)] backdrop-blur-md transition-all duration-200 group-hover:!scale-100 group-hover:!opacity-100 group-hover:bg-[#C5A059] group-hover:text-[#261110] group-focus-visible:!scale-100 group-focus-visible:!opacity-100 group-data-[label-hidden=true]:pointer-events-none group-data-[label-hidden=true]:scale-95 group-data-[label-hidden=true]:opacity-0';
 
-  // Teardrop assembly (48x48 circular photo frame + 3px champagne gold border + downward pointer triangle)
-  const teardrop = document.createElement('span');
-  teardrop.dataset.pinTeardrop = 'true';
-  teardrop.className =
-    'relative flex flex-col items-center transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105';
-
-  const circle = document.createElement('span');
-  circle.dataset.pinCircle = 'true';
-  circle.className =
-    'relative grid size-[48px] place-items-center overflow-hidden rounded-full border-[3px] border-[#C5A059] bg-[#261110] shadow-[0_12px_26px_-6px_rgba(24,11,10,0.68)] transition-all duration-300';
+  const { teardrop, circle } = createPinFrame('size-12');
 
   // Crisp SVG category icon rendered by default underneath the photo
   const fallback = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -126,12 +119,6 @@ export function createLandmarkPinElement(
 
   circle.append(fallback, img);
 
-  const pointer = document.createElement('span');
-  pointer.dataset.pinPointer = 'true';
-  pointer.className =
-    '-mt-[2px] h-0 w-0 border-x-[7px] border-t-[10px] border-x-transparent border-t-[#C5A059] drop-shadow-[0_4px_4px_rgba(24,11,10,0.45)] transition-colors duration-200';
-
-  teardrop.append(circle, pointer);
   inner.append(title, teardrop);
   button.append(inner);
 
@@ -161,7 +148,6 @@ export function setLandmarkPinFocusState(
     element.style.opacity = '1';
     element.style.zIndex = '40';
     element.style.filter = 'none';
-    element.dataset.labelHidden = 'false';
     if (teardrop) teardrop.style.transform = 'translateY(-4px) scale(1.12)';
     if (circle) {
       circle.style.borderColor = '#FFF8EB';
@@ -176,7 +162,6 @@ export function setLandmarkPinFocusState(
     element.style.opacity = '0.28';
     element.style.zIndex = '5';
     element.style.filter = 'saturate(0.45)';
-    element.dataset.labelHidden = 'true';
     if (teardrop) teardrop.style.transform = '';
     if (circle) {
       circle.style.borderColor = '';

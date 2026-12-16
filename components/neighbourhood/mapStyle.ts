@@ -1,26 +1,56 @@
+import type { FeatureCollection, LineString } from 'geojson';
 import type { LayerSpecification, Map as MapInstance, StyleSpecification } from 'maplibre-gl';
 import {
   NH27_CORRIDOR_GEOJSON,
   PROJECT_BOUNDARY_GEOJSON,
+  PROJECT_ORIGIN,
+  type LandmarkItem,
   type LngLatTuple,
 } from '@/content/landmarksData';
 
 export type MapStyleMode = 'architectural' | 'hybrid';
-export type ViewMode = 'masterplan' | '2d' | '3d';
 
 export const ARCHITECTURAL_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 export const TERRAIN_SOURCE_ID = 'guwahati-elevation';
 
-export const TERRAIN_CONFIG = {
+const TERRAIN_CONFIG = {
   source: TERRAIN_SOURCE_ID,
   exaggeration: 1.15,
 };
 
-export const VIEW_PRESETS: Record<ViewMode, { label: string; pitch: number; bearing: number }> = {
-  masterplan: { label: 'Masterplan Map', pitch: 45, bearing: -10 },
-  '2d': { label: '2D Architectural', pitch: 0, bearing: 0 },
-  '3d': { label: '3D View', pitch: 55, bearing: -15 },
-};
+export const MASTERPLAN_PERSPECTIVE = { pitch: 45, bearing: -10 };
+
+type RouteProperties = { kind: 'road' | 'connector' };
+
+export function buildRouteData(
+  landmark: LandmarkItem | null,
+  road: LngLatTuple[] = landmark?.routeCoordinates ?? [],
+): FeatureCollection<LineString, RouteProperties> {
+  const data: FeatureCollection<LineString, RouteProperties> = { type: 'FeatureCollection', features: [] };
+  if (!landmark || road.length < 2) return data;
+
+  data.features.push({
+    type: 'Feature',
+    properties: { kind: 'road' },
+    geometry: { type: 'LineString', coordinates: road },
+  });
+
+  function addConnector(from: LngLatTuple, to: LngLatTuple) {
+    if (from[0] === to[0] && from[1] === to[1]) return;
+    data.features.push({
+      type: 'Feature',
+      properties: { kind: 'connector' },
+      geometry: { type: 'LineString', coordinates: [from, to] },
+    });
+  }
+
+  // The stored road geometry starts and ends at road access points.
+  addConnector(PROJECT_ORIGIN.coordinates, road[0]);
+  if (road === landmark.routeCoordinates) {
+    addConnector(road[road.length - 1], landmark.coordinates);
+  }
+  return data;
+}
 
 const WORLD_DIM_GEOJSON = {
   type: 'FeatureCollection' as const,
@@ -301,7 +331,7 @@ export function buildHybridSatelliteStyle(style: StyleSpecification): StyleSpeci
  */
 export function ensureCustomLayers(
   map: MapInstance,
-  options: { focusActive: boolean; routeCoords: LngLatTuple[]; enableTerrain: boolean },
+  options: { focusActive: boolean; routeData: ReturnType<typeof buildRouteData> },
 ) {
   if (!map.getSource(TERRAIN_SOURCE_ID)) {
     map.addSource(TERRAIN_SOURCE_ID, {
@@ -312,7 +342,7 @@ export function ensureCustomLayers(
       encoding: 'terrarium',
     });
   }
-  map.setTerrain(options.enableTerrain ? TERRAIN_CONFIG : null);
+  map.setTerrain(TERRAIN_CONFIG);
 
   if (!map.getSource('nh27-corridor')) {
     map.addSource('nh27-corridor', {
@@ -382,27 +412,10 @@ export function ensureCustomLayers(
     });
   }
 
-  const routeData = {
-    type: 'FeatureCollection' as const,
-    features:
-      options.routeCoords.length >= 2
-        ? [
-            {
-              type: 'Feature' as const,
-              properties: {},
-              geometry: {
-                type: 'LineString' as const,
-                coordinates: options.routeCoords,
-              },
-            },
-          ]
-        : [],
-  };
-
   if (!map.getSource('route-source')) {
     map.addSource('route-source', {
       type: 'geojson',
-      data: routeData,
+      data: options.routeData,
     });
   }
   if (!map.getLayer('route-glow')) {
@@ -410,6 +423,7 @@ export function ensureCustomLayers(
       id: 'route-glow',
       type: 'line',
       source: 'route-source',
+      filter: ['==', ['get', 'kind'], 'road'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#C5A059',
@@ -424,11 +438,26 @@ export function ensureCustomLayers(
       id: 'route-line',
       type: 'line',
       source: 'route-source',
+      filter: ['==', ['get', 'kind'], 'road'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#FFF8EB',
         'line-width': 4,
         'line-opacity': 1,
+      },
+    });
+  }
+  if (!map.getLayer('route-connector')) {
+    map.addLayer({
+      id: 'route-connector',
+      type: 'line',
+      source: 'route-source',
+      filter: ['==', ['get', 'kind'], 'connector'],
+      layout: { 'line-cap': 'round' },
+      paint: {
+        'line-color': '#FFF8EB',
+        'line-width': 3,
+        'line-dasharray': [1.5, 1.5],
       },
     });
   }
