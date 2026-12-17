@@ -111,7 +111,7 @@ export function NeighbourhoodCarousel() {
   const control = 'grid size-10 shrink-0 place-items-center rounded-full border border-line text-terra transition-colors hover:border-terra/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terra';
 
   return (
-    <div ref={root} role="region" aria-roledescription="carousel" aria-label="Nearby essentials" className="mt-10 sm:mt-12" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+    <div ref={root} role="region" aria-roledescription="carousel" aria-label="Nearby essentials" className="mt-0" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-terra">Around your neighbourhood</p>

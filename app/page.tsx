@@ -87,8 +87,10 @@ export default function Home() {
         <TowerViewer3D />
         <FloorPlans />
         <Specifications />
-        <Location />
-        <LocationExplorer />
+        <div id="location" className="scroll-mt-[68px]" data-track-section="location">
+          <LocationExplorer />
+          <Location />
+        </div>
         <FinalCta />
         <Developer />
       </main>

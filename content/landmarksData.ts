@@ -2241,10 +2241,10 @@ export const landmarksData: LandmarkItem[] = [
     "name": "Galaxy City",
     "category": "Landmarks",
     "coordinates": [
-      91.7688,
-      26.1126
+      91.7704,
+      26.112995
     ],
-    "distanceKm": 0.8,
+    "distanceKm": 0.6,
     "driveTimeMin": 2,
     "thumbnailUrl": "/images/landmarks/galaxy-city.webp",
     "heroImageUrl": "/images/landmarks/galaxy-city.webp",
@@ -2291,20 +2291,8 @@ export const landmarksData: LandmarkItem[] = [
         26.11299
       ],
       [
-        91.769957,
-        26.113006
-      ],
-      [
-        91.76981,
-        26.113002
-      ],
-      [
-        91.768971,
-        26.113048
-      ],
-      [
-        91.768868,
-        26.11306
+        91.7704,
+        26.112995
       ]
     ]
   },
