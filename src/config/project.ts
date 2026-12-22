@@ -21,10 +21,17 @@
 /** Sentinel used for every value that still needs a real answer. */
 export const PLACEHOLDER = '__FILL_ME__';
 export const isSet = (v: string | null | undefined): v is string => !!v && v !== PLACEHOLDER;
+export const compactPrice = (price: string) => price.replaceAll(' Lakh', 'L').replaceAll(' Crore', 'Cr').replaceAll(' – ', '–');
+
+const configurations = {
+  '2 BHK': { area: '983 sqft', price: '₹65 Lakh', budget: 'Starting at ₹65 Lakh' },
+  '3 BHK': { area: '1,474–1,890 sqft', price: '₹94 Lakh – ₹1.23 Crore', budget: '₹94 Lakh – ₹1.23 Crore' },
+  '4 BHK': { area: '2,082 sqft', price: '₹1.31 Crore', budget: '₹1.31 Crore' },
+  Penthouse: { area: '', price: 'Price on request', budget: 'Price on request' },
+} as const;
 
 export const projectConfig = {
-  /** ⚠ PLACEHOLDER — e.g. '62 Lakh' renders as "Starting ₹62 Lakh*". */
-  STARTING_PRICE: PLACEHOLDER as string,
+  STARTING_PRICE: configurations['2 BHK'].price.slice(1),
 
   /** ⚠ PLACEHOLDER — e.g. 'December 2028'. */
   POSSESSION_DATE: PLACEHOLDER as string,
@@ -49,13 +56,10 @@ export const projectConfig = {
    */
   FORM_ENDPOINT_ENV: 'FORM_ENDPOINT',
 
-  /** Show only the selected configuration's starting price in the budget field. */
-  CONFIGURATION_BUDGET_RANGES: {
-    '2 BHK': ['Starting at ₹62 Lakh'],
-    '3 BHK': ['Starting at ₹91 Lakh'],
-    '4 BHK': ['Starting at ₹1.26 Crore'],
-    Penthouse: ['Starting at ₹1.15 Crore'],
-  } as Record<string, string[]>,
+  /** Show only the selected configuration's price in the budget field. */
+  CONFIGURATION_BUDGET_RANGES: Object.fromEntries(
+    Object.entries(configurations).map(([name, details]) => [name, [details.budget]]),
+  ),
 
   /**
    * ⚠ CONFIRM — buyer perks shown beside the forms. Not in the brochure; keep
@@ -64,10 +68,10 @@ export const projectConfig = {
   PERKS: ['Direct developer pricing', 'Zero brokerage', 'Free site visit', 'Home-loan assistance'],
 
   /** Configurations offered in the "Looking for" field. */
-  CONFIGURATIONS: ['2 BHK', '3 BHK', '4 BHK', 'Penthouse'],
+  CONFIGURATIONS: Object.keys(configurations),
 
-  /** Configuration starting prices supplied by the sales team. */
-  CONFIGURATION_PRICES: { '2 BHK': '₹62 Lakh', '3 BHK': '₹91 Lakh', '4 BHK': '₹1.26 Crore', Penthouse: '₹1.15 Crore' } as Record<string, string>,
+  /** Configuration areas and prices supplied by the sales team. */
+  CONFIGURATION_DETAILS: configurations,
 
   /** Auto-popup timing (ms / fraction of page). */
   POPUP_DELAY_MS: 12_000,

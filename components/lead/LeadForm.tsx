@@ -7,7 +7,7 @@ import { leadSchema, priorityLeadSchema, type LeadInput } from '@/lib/lead';
 import { getAttribution } from '@/lib/attribution';
 import { track } from '@/lib/analytics';
 import { project } from '@/content/site';
-import { projectConfig } from '@/src/config/project';
+import { compactPrice, projectConfig } from '@/src/config/project';
 import { useLead } from './LeadProvider';
 import { toTitleCase } from './LeadModal';
 
@@ -73,6 +73,7 @@ export function LeadForm({
   const row = variant === 'sticky';
   const floatingPriority = priority && variant === 'floating';
   const budgetRanges = projectConfig.CONFIGURATION_BUDGET_RANGES[values.configuration] ?? [];
+  const area = projectConfig.CONFIGURATION_DETAILS[values.configuration as keyof typeof projectConfig.CONFIGURATION_DETAILS]?.area;
 
   const set = <K extends keyof Values>(k: K, v: Values[K]) => {
     setValues((s) => ({ ...s, [k]: v, ...(k === 'configuration' ? { budget: '' } : {}) }));
@@ -108,13 +109,15 @@ export function LeadForm({
     setStatus('sending');
     setErrors({});
     try {
+      const meta = { source, unit, ...getAttribution() };
       const res = await fetch(LEAD_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...input,
           website: (form.elements.namedItem('website') as HTMLInputElement | null)?.value ?? '',
-          meta: { source, unit, ...getAttribution() },
+          ...meta,
+          meta,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; fieldErrors?: Errors };
@@ -306,7 +309,7 @@ export function LeadForm({
               <option value="" disabled>{values.configuration ? 'Select Budget Range' : 'Select Configuration First'}</option>
               {budgetRanges.map((b) => (
                 <option key={b} value={b}>
-                  {b}
+                  {area ? `${area} · ${compactPrice(b)}` : b}
                 </option>
               ))}
             </select>

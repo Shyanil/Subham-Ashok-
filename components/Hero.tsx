@@ -2,6 +2,7 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { site } from '@/content/site';
 import { getImage } from '@/lib/media';
+import { compactPrice, projectConfig } from '@/src/config/project';
 import { Accent } from './Accent';
 import { AmenityIcon } from './AmenityIcon';
 import { LeadButton } from './lead/LeadButton';
@@ -23,7 +24,8 @@ export function Hero() {
     { icon: 'pool', label: 'Infinity-edge pool' },
     { icon: 'club', label: 'Club House' },
   ];
-  const sealText = 'Starting at · 2 BHK ₹62L · 3 BHK ₹91L · 4 BHK ₹1.26Cr · Penthouse ₹1.15Cr · ';
+  const { '2 BHK': twoBhk, '3 BHK': threeBhk, '4 BHK': fourBhk } = projectConfig.CONFIGURATION_DETAILS;
+  const sealText = `2BHK ${twoBhk.area} ${compactPrice(twoBhk.price)} · 3BHK ${threeBhk.area} ${compactPrice(threeBhk.price)} · 4BHK ${fourBhk.area} ${compactPrice(fourBhk.price)} · `;
 
   return (
     <section id="top" aria-labelledby="hero-title" className="hero relative overflow-hidden bg-white" data-track-section="hero">
@@ -86,9 +88,10 @@ export function Hero() {
             </svg>
             <span className="relative grid size-14 content-center justify-items-center gap-1 rounded-full bg-white leading-none text-brand transition-transform duration-300 group-hover:scale-110 lg:size-16" aria-hidden="true">
               <span className="text-[9px] font-semibold uppercase tracking-wider">From</span>
-              <span className="font-serif text-[24px]">₹62L</span>
+              <span className="font-serif text-[24px]">{compactPrice(twoBhk.price)}</span>
+              <span className="text-[9px] font-semibold">{twoBhk.area}</span>
             </span>
-            <span className="sr-only">Starting at: 2 BHK ₹62 Lakh, 3 BHK ₹91 Lakh, 4 BHK ₹1.26 Crore, Penthouse ₹1.15 Crore. Download Brochure.</span>
+            <span className="sr-only">2 BHK, {twoBhk.area}, starting at {twoBhk.price}. 3 BHK, {threeBhk.area}, {threeBhk.price}. 4 BHK, {fourBhk.area}, {fourBhk.price}. Download Brochure.</span>
           </LeadButton>
         </div>
 

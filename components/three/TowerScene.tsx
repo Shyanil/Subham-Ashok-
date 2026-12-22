@@ -1,6 +1,6 @@
 'use client';
 
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { Suspense, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { DepthPlane, clampCenter, type DepthState } from './DepthPlane';
@@ -16,6 +16,7 @@ type Props = {
   /** Pinch / ctrl + wheel asks the parent for a new zoom. */
   onZoom: (zoom: number) => void;
   paused?: boolean;
+  onReady: () => void;
 };
 
 const LABELS: { title: string; note: string; day: UV; night: UV }[] = [
@@ -27,32 +28,39 @@ const LABELS: { title: string; note: string; day: UV; night: UV }[] = [
 type Live = {
   state: DepthState;
   goal: { center: [UV, UV]; zoom: number; mix: number };
-  drag: [number, number];
-  hover: [number, number];
-  dragging: boolean;
-  lastInput: number;
 };
 
-const ease = (dt: number, speed: number) => 1 - Math.exp(-Math.min(dt, 0.05) * speed);
+const ease = (dt: number, speed: number) => 1 - Math.exp(-Math.min(dt, 0.1) * speed);
 
-function Scene({ live, onFrame }: { live: React.RefObject<Live>; onFrame: (covers: [number, number][]) => void }) {
+const approach = (value: number, goal: number, factor: number) => Math.abs(goal - value) < 0.001 ? goal : value + (goal - value) * factor;
+
+function Scene({ live, onFrame, onReady }: { live: React.RefObject<Live>; onFrame: (covers: [number, number][]) => void; onReady: () => void }) {
   const [dayMap, dayDepth, nightMap, nightDepth] = useTexture([SCENES.day.src, SCENES.day.depth, SCENES.night.src, SCENES.night.depth]);
   const state = useRef<DepthState>(live.current.state);
+  const invalidate = useThree((s) => s.invalidate);
+  const frames = useRef(0);
 
   useFrame((_, dt) => {
     const l = live.current;
     const s = l.state;
-    const k = ease(dt, 3);
+    const k = ease(dt, 5.5);
+    let moving = false;
     for (const i of [0, 1] as const) {
-      s.center[i] = [s.center[i][0] + (l.goal.center[i][0] - s.center[i][0]) * k, s.center[i][1] + (l.goal.center[i][1] - s.center[i][1]) * k];
+      s.center[i] = [approach(s.center[i][0], l.goal.center[i][0], k), approach(s.center[i][1], l.goal.center[i][1], k)];
+      moving ||= s.center[i][0] !== l.goal.center[i][0] || s.center[i][1] !== l.goal.center[i][1];
     }
-    s.zoom += (l.goal.zoom - s.zoom) * k;
-    s.mix += (l.goal.mix - s.mix) * ease(dt, 2.4);
-    // Move only when the visitor drags; idle and pointer hover stay still.
-    const target: [number, number] = [l.drag[0], l.drag[1]];
-    const kp = ease(dt, l.dragging ? 10 : 2.2);
-    s.pointer = [s.pointer[0] + (target[0] - s.pointer[0]) * kp, s.pointer[1] + (target[1] - s.pointer[1]) * kp];
-  });
+    s.zoom = approach(s.zoom, l.goal.zoom, k);
+    s.mix = approach(s.mix, l.goal.mix, ease(dt, 4.5));
+    moving ||= s.zoom !== l.goal.zoom || s.mix !== l.goal.mix;
+    // Keep the poster until a frame with the loaded textures has been drawn.
+    if (frames.current < 2) {
+      frames.current++;
+      if (frames.current === 2) onReady();
+      else invalidate();
+    }
+    // Demand rendering stops completely once the camera and lighting settle.
+    if (moving) invalidate();
+  }, -1);
 
   return (
     <DepthPlane
@@ -70,16 +78,13 @@ function Scene({ live, onFrame }: { live: React.RefObject<Live>; onFrame: (cover
  * Site tour: dragging pans the aerial renders and their markers together. Day / Night
  * cross-dissolves between the two renders; views and amenities glide the frame to a point.
  */
-export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, paused = false }: Props) {
+export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, paused = false, onReady }: Props) {
   const v = VIEWS[0];
   const live = useRef<Live>({
     state: { center: [v.day, v.night], zoom, pointer: [0, 0], mix: night ? 1 : 0, strength: 0 },
     goal: { center: [v.day, v.night], zoom: v.zoom, mix: night ? 1 : 0 },
-    drag: [0, 0],
-    hover: [0, 0],
-    dragging: false,
-    lastInput: 0,
   });
+  const invalidate = useRef<(() => void) | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const markers = useRef<(HTMLElement | null)[]>([]);
   const labels = useRef<(HTMLElement | null)[]>([]);
@@ -91,10 +96,11 @@ export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, pa
     const target = VIEWS.find((x) => x.id === view) ?? VIEWS[0];
     const l = live.current;
     l.goal = { center: h ? [h.day, h.night] : [target.day, target.night], zoom, mix: night ? 1 : 0 };
+    invalidate.current?.();
   }, [view, spot, night, zoom]);
   useEffect(() => {
-    live.current.drag = [0, 0];
-  }, [view, spot]);
+    if (!paused) invalidate.current?.();
+  }, [paused]);
 
   // Trackpad pinch arrives as ctrl + wheel; plain wheel keeps scrolling the page.
   const zoomRef = useRef(zoom);
@@ -120,14 +126,15 @@ export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, pa
     const which = s.mix > 0.5 ? 1 : 0;
     const fade = Math.abs(s.mix - 0.5) * 2;
     const W = box.current?.clientWidth ?? 0;
-    const place = (el: HTMLElement | null, uv: UV, keepInside = false) => {
+    // Read layout before writing any marker styles to avoid a forced reflow per label.
+    const labelHalves = labels.current.map((label) => label && W ? (label.offsetWidth / 2 + 8) / W : 0);
+    const c = clampCenter(s.center[which], covers[which], s.zoom);
+    const place = (el: HTMLElement | null, uv: UV, half = 0) => {
       if (!el) return;
-      const c = clampCenter(s.center[which], covers[which] as [number, number], s.zoom);
       const x = ((uv[0] - c[0]) * s.zoom) / covers[which][0] + 0.5;
       const y = ((uv[1] - c[1]) * s.zoom) / covers[which][1] + 0.5;
       const inside = x > 0.03 && x < 0.97 && y > 0.06 && y < 0.94;
       // Labels are wide: clamp their centre so they never spill past the frame edge.
-      const half = keepInside && W ? (el.offsetWidth / 2 + 8) / W : 0;
       el.style.left = `${(half ? Math.min(1 - half, Math.max(half, x)) : x) * 100}%`;
       el.style.top = `${y * 100}%`;
       el.style.opacity = inside ? String(fade) : '0';
@@ -143,34 +150,28 @@ export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, pa
         marker.tabIndex = -1;
       }
     });
-    LABELS.forEach((lb, i) => place(labels.current[i], which ? lb.night : lb.day, true));
+    LABELS.forEach((lb, i) => place(labels.current[i], which ? lb.night : lb.day, labelHalves[i]));
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     dragFrom.current = { x: e.clientX, y: e.clientY, centers: live.current.state.center.map((c) => [...c]) as [UV, UV] };
-    live.current.dragging = true;
-    live.current.lastInput = performance.now();
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const from = dragFrom.current;
+    if (!from) return;
     const r = box.current?.getBoundingClientRect();
     if (!r) return;
     const l = live.current;
-    l.lastInput = performance.now();
-    const from = dragFrom.current;
-    if (from) {
-      l.goal.center = from.centers.map((center, i) => clampCenter([
-        center[0] - ((e.clientX - from.x) / r.width) * coversRef.current[i][0] / l.state.zoom,
-        center[1] - ((e.clientY - from.y) / r.height) * coversRef.current[i][1] / l.state.zoom,
-      ], coversRef.current[i], l.state.zoom)) as [UV, UV];
-    } else if (e.pointerType === 'mouse') {
-      l.hover = [((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2];
-    }
+    l.goal.center = from.centers.map((center, i) => clampCenter([
+      center[0] - ((e.clientX - from.x) / r.width) * coversRef.current[i][0] / l.state.zoom,
+      center[1] - ((e.clientY - from.y) / r.height) * coversRef.current[i][1] / l.state.zoom,
+    ], coversRef.current[i], l.state.zoom)) as [UV, UV];
+    invalidate.current?.();
   };
   const endDrag = () => {
     dragFrom.current = null;
-    live.current.dragging = false;
   };
 
   return (
@@ -181,18 +182,18 @@ export default function TowerScene({ night, view, spot, zoom, onSpot, onZoom, pa
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      onPointerLeave={() => (live.current.hover = [0, 0])}
     >
       <Canvas
-        frameloop={paused ? 'never' : 'always'}
-        dpr={[1, 2]}
+        frameloop={paused ? 'never' : 'demand'}
+        dpr={[1, 1.25]}
         gl={{ antialias: false, powerPreference: 'default' }}
+        onCreated={(state) => { invalidate.current = state.invalidate; }}
         aria-label="Interactive 3D depth view of Subham Ashok Heights"
         role="img"
       >
         <color attach="background" args={['#120605']} />
         <Suspense fallback={null}>
-          <Scene live={live} onFrame={onFrame} />
+          <Scene live={live} onFrame={onFrame} onReady={onReady} />
         </Suspense>
       </Canvas>
 

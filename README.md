@@ -47,7 +47,7 @@ Without `FORM_ENDPOINT` or Resend, `/api/lead` **logs** leads in development and
 ```json
 {
   "project": "Subham Ashok Heights", "name": "Ravi Kumar", "phone": "+919854041000",
-  "configuration": "3 BHK", "budget": "₹80 Lakh – 1 Cr", "consent": true,
+  "configuration": "3 BHK", "budget": "₹94 Lakh – ₹1.23 Crore", "consent": true,
   "source": "floor_plans", "unit": "Block B · 3 BHK · 1,108 sq.ft carpet",
   "utm_source": "facebook", "utm_medium": "cpc", "utm_campaign": "launch", "utm_term": "", "utm_content": "",
   "gclid": "", "fbclid": "", "page_url": "https://…/?utm_source=facebook", "referrer": "",
@@ -71,10 +71,12 @@ Without `FORM_ENDPOINT` or Resend, `/api/lead` **logs** leads in development and
 
 **Make / Zapier**: create a "Custom webhook" / "Catch Hook" trigger, paste its URL into `FORM_ENDPOINT`, send one test lead, then map the fields to your CRM / Sheet / WhatsApp alert.
 
+**Existing cPanel deployment**: apply `scripts/update-lead-prices.sql` in the Supabase SQL editor and deploy the updated local `lead.php` to `public_html/api/ashok-height/lead.php` before uploading the new landing page. The PHP file uses the existing backend credentials. In Pabbly, the Google Sheets action should map `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` from the webhook's corresponding top-level fields.
+
 Test locally:
 ```bash
 curl -X POST localhost:3000/api/lead -H 'content-type: application/json' \
-  -d '{"name":"Test Lead","phone":"9854041000","configuration":"3 BHK","consent":true,"meta":{"source":"curl"}}'
+  -d '{"name":"Test Lead","phone":"9854041000","configuration":"3 BHK","budget":"₹94 Lakh – ₹1.23 Crore","consent":true,"meta":{"source":"curl"}}'
 ```
 
 ## Lead system
@@ -90,7 +92,7 @@ curl -X POST localhost:3000/api/lead -H 'content-type: application/json' \
 - Thank-you state: a call button and a brochure download.
 - Tracking (`lib/analytics.ts`): `form_open`, `form_submit`, `form_error`, `call_click` →
   `window.dataLayer`, plus GA4 `gtag` and Meta `fbq` (`Lead` / `Contact` for calls) when their IDs are set.
-  First-touch UTM / gclid / fbclid are kept in sessionStorage (`lib/attribution.ts`).
+  UTM / gclid / fbclid from the latest tagged visit are kept in sessionStorage (`lib/attribution.ts`) and sent in both the top-level payload and `meta` for webhook compatibility.
 
 ## Performance & motion
 

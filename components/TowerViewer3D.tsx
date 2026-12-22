@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { site } from '@/content/site';
 import { getImage } from '@/lib/media';
 import { track } from '@/lib/analytics';
-import { hasWebGL } from '@/lib/capable';
+import { capable3d, hasWebGL } from '@/lib/capable';
 import { HOTSPOTS, HOTSPOT_ZOOM, VIEWS, ZOOM_MAX, ZOOM_MIN, type ViewId } from './three/towerData';
 import { LeadButton } from './lead/LeadButton';
 import { ArrowUpRight, CloseIcon, SparkIcon } from './icons';
@@ -20,25 +20,19 @@ const BROCHURE_PLANS = [
 // Three.js + R3F live in their own chunk, fetched on demand.
 const TowerScene = dynamic(() => import('./three/TowerScene'), {
   ssr: false,
-  loading: () => (
-    <div className="absolute inset-0 grid place-items-center bg-[#120605] text-[12px] font-bold uppercase tracking-[0.2em] text-gold" role="status">
-      <span className="grid justify-items-center gap-4">
-        <span className="scene-loader" aria-hidden="true"><i /><i /><i /></span>
-        Building the 3D model…
-      </span>
-    </div>
-  ),
 });
 
 /**
  * Still-by-default interactive scene with visible block labels and zoom controls.
- * It loads near the viewport and pauses when it leaves.
+ * It loads when the viewer is visible and scrolling has settled, and pauses while scrolling.
  */
 export function TowerViewer3D() {
   const t = site.tower;
   const root = useRef<HTMLDivElement>(null);
   const [gl, setGl] = useState<boolean | null>(null);
+  const [autoStart, setAutoStart] = useState(false);
   const [started, setStarted] = useState(false);
+  const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(true);
   const [night, setNight] = useState(false);
   const [view, setView] = useState<ViewId>('aerial');
@@ -47,20 +41,55 @@ export function TowerViewer3D() {
   const [zoom, setZoom] = useState(VIEWS[0].zoom);
   const poster = getImage(night ? 'aerial-night-view' : 'aerial-day-view');
 
-  useEffect(() => setGl(hasWebGL()), []);
+  useEffect(() => {
+    const capable = capable3d();
+    setAutoStart(capable);
+    setGl(capable || hasWebGL());
+  }, []);
   useEffect(() => {
     if (!gl || !root.current) return;
 
+    let visible = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      if (!visible || document.hidden) return;
+      timer = setTimeout(() => {
+        setPaused(false);
+        if (autoStart) setStarted(true);
+      }, 220);
+    };
+    const onScroll = () => {
+      if (!visible) return;
+      setPaused(true);
+      settle();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timer);
+        setPaused(true);
+      } else {
+        settle();
+      }
+    };
     const io = new IntersectionObserver(
       ([e]) => {
-        setPaused(!e.isIntersecting);
-        if (e.isIntersecting) setStarted(true);
+        visible = e.isIntersecting && e.intersectionRatio >= 0.1;
+        if (!visible) setPaused(true);
+        settle();
       },
-      { rootMargin: '200px 0px' },
+      { threshold: 0.1 },
     );
     io.observe(root.current);
-    return () => io.disconnect();
-  }, [gl]);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearTimeout(timer);
+      io.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [gl, autoStart]);
 
   const start = () => {
     setStarted(true);
@@ -102,13 +131,22 @@ export function TowerViewer3D() {
           <p className="max-w-md border-l-2 border-tan pl-4 text-[15px] leading-relaxed text-muted lg:ml-auto lg:border-l-0 lg:border-r-2 lg:pl-0 lg:pr-4 lg:text-right">{t.body}</p>
         </div>
       </div>
-      <div ref={root} data-reveal="3d" className="on-dark relative aspect-[4/5] min-h-[320px] w-full overflow-hidden rounded-[1.5rem] bg-[#120605] shadow-[var(--shadow-lift)] sm:aspect-[16/9] sm:rounded-[2rem] lg:aspect-[16/7] lg:min-h-[520px]">
-        {started ? (
-          <TowerScene night={night} view={view} spot={spot} zoom={zoom} onSpot={selectSpot} onZoom={setZoom} paused={paused} />
-        ) : (
-          <button type="button" onClick={start} disabled={gl !== true} aria-label="Explore the interactive image" className="absolute inset-0 h-full w-full border-0 bg-transparent p-0 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-gold">
+      <div ref={root} className="on-dark relative aspect-[4/5] min-h-[320px] w-full overflow-hidden rounded-[1.5rem] bg-[#120605] shadow-[var(--shadow-lift)] sm:aspect-[16/9] sm:rounded-[2rem] lg:aspect-[16/7] lg:min-h-[520px]">
+        {started && (
+          <TowerScene night={night} view={view} spot={spot} zoom={zoom} onSpot={selectSpot} onZoom={setZoom} paused={paused} onReady={() => setReady(true)} />
+        )}
+        {!ready && (
+          <div className="absolute inset-0">
             <Image src={poster.src} alt={poster.alt} fill sizes="100vw" className="object-cover" />
-          </button>        )}
+            {started ? (
+              <span role="status" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/65 px-4 py-2 text-center text-sm font-semibold text-white">Loading 3D view…</span>
+            ) : gl === true && (
+              <button type="button" onClick={start} className="absolute inset-0 grid h-full w-full place-items-center bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-gold">
+                <span className="rounded-full bg-black/65 px-5 py-3 text-sm font-bold text-white">Explore in 3D</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {gl !== false && (
           <div role="group" aria-label="Lighting" className="absolute inset-x-0 bottom-4 z-10 mx-auto flex w-fit rounded-full bg-black/65 p-1.5 shadow-lg ring-1 ring-white/20 backdrop-blur-md sm:bottom-6">
@@ -116,7 +154,7 @@ export function TowerViewer3D() {
             <button type="button" className={seg + ' min-h-11 min-w-20'} aria-pressed={night} onClick={() => { if (active?.nightVisible === false) selectSpot(null); setNight(true); }}>Night</button>
           </div>
         )}
-        {started && (
+        {ready && (
           <>
             <p className="sr-only" aria-live="polite">
               {active ? `${active.name}: ${active.note}` : ''}

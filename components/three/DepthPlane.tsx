@@ -40,9 +40,11 @@ const fragment = /* glsl */ `
     vec2 uv = center + (vUv - 0.5) * cover / zoom;
     // Three-step parallax: re-sample depth at the shifted position so edges smear less.
     vec2 off = vec2(0.0);
-    for (int i = 0; i < 3; i++) {
-      float d = texture2D(depth, uv + off).r;
-      off = pointer * (d - 0.4) * strength * cover / zoom;
+    if (strength > 0.0001) {
+      for (int i = 0; i < 3; i++) {
+        float d = texture2D(depth, uv + off).r;
+        off = pointer * (d - 0.4) * strength * cover / zoom;
+      }
     }
     vec2 p = clamp(uv + off, 0.001, 0.999);
     vec3 c = texture2D(map, p).rgb;
@@ -54,9 +56,17 @@ const fragment = /* glsl */ `
   }
 
   void main() {
-    vec3 a = shade(mapA, depthA, coverA, centerA, texelA, sharpenA);
-    vec3 b = mixAmt > 0.001 ? shade(mapB, depthB, coverB, centerB, texelB, sharpenB) : a;
-    gl_FragColor = vec4(mix(a, b, smoothstep(0.0, 1.0, mixAmt)), 1.0);
+    vec3 c;
+    if (mixAmt <= 0.001) {
+      c = shade(mapA, depthA, coverA, centerA, texelA, sharpenA);
+    } else if (mixAmt >= 0.999) {
+      c = shade(mapB, depthB, coverB, centerB, texelB, sharpenB);
+    } else {
+      vec3 a = shade(mapA, depthA, coverA, centerA, texelA, sharpenA);
+      vec3 b = shade(mapB, depthB, coverB, centerB, texelB, sharpenB);
+      c = mix(a, b, smoothstep(0.0, 1.0, mixAmt));
+    }
+    gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }
 `;

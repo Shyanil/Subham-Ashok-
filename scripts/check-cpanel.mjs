@@ -37,16 +37,26 @@ try {
   await page.route('https://www.googletagmanager.com/**', route => { gtm++; return route.fulfill({ body: '', contentType: 'application/javascript' }); });
   await page.route('https://www.google.com/maps/**', route => route.fulfill({ body: '' }));
   let submissions = 0;
-  await page.route('https://subhamgroup.com/api/ashok-height/lead.php', route => { submissions++; return route.fulfill({ json: { ok: true } }); });
+  let submittedPayload;
+  await page.route('https://subhamgroup.com/api/ashok-height/lead.php', route => {
+    submissions++;
+    submittedPayload = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.goto('http://127.0.0.1:3188/ashok-heights/', { waitUntil: 'networkidle' });
+  // Simulate a returning visitor arriving with campaign tags after an untagged visit.
+  const attribution = { utm_source: 'facebook', utm_medium: 'paid_social', utm_campaign: 'ashok_launch', utm_term: '3bhk', utm_content: 'creative_a', gclid: 'qa_google_click', fbclid: 'qa_meta_click' };
+  await page.goto(`http://127.0.0.1:3188/ashok-heights/?${new URLSearchParams(attribution)}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
+  const priceText = await page.locator('#floor-plans .starting-prices').textContent();
+  for (const value of ['983 sqft', '1,474–1,890 sqft', '2,082 sqft', '₹65 Lakh', '₹94 Lakh – ₹1.23 Crore', '₹1.31 Crore']) assert(priceText.includes(value));
   await page.locator('#enquire').scrollIntoViewIfNeeded();
   const form = page.locator('#enquire form').first();
   await form.locator('input[name="name"]').fill('Local QA Test');
   await form.locator('input[name="phone"]').fill('9876543210');
-  await form.locator('select[name="configuration"]').selectOption('2 BHK');
+  await form.locator('select[name="configuration"]').selectOption('3 BHK');
   const budget = form.locator('select[name="budget"]');
-  await budget.selectOption({ index: 1 });
+  await budget.selectOption('₹94 Lakh – ₹1.23 Crore');
   const pin = form.locator('input[name="pincode"]');
   if (await pin.count()) await pin.fill('781029');
   await form.locator('input[type="checkbox"]').check();
@@ -55,6 +65,11 @@ try {
   await page.waitForTimeout(1000);
   const events = await page.evaluate(() => window.dataLayer.filter(x => x.event).map(x => ({ event: x.event, path: x.page_path })));
   assert.equal(submissions, 1);
+  assert.equal(submittedPayload.budget, '₹94 Lakh – ₹1.23 Crore');
+  for (const [key, value] of Object.entries(attribution)) {
+    assert.equal(submittedPayload[key], value);
+    assert.equal(submittedPayload.meta[key], value);
+  }
   assert.equal(events.filter(x => x.event === 'generate_lead').length, 1);
   assert(events.some(x => x.event === 'generate_lead' && x.path === '/ashok-heights/thank-you'));
   await page.reload({ waitUntil: 'networkidle' });
