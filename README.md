@@ -51,7 +51,7 @@ Without `FORM_ENDPOINT` or Resend, `/api/lead` **logs** leads in development and
   "source": "floor_plans", "unit": "Block B · 3 BHK · 1,108 sq.ft carpet",
   "utm_source": "facebook", "utm_medium": "cpc", "utm_campaign": "launch", "utm_term": "", "utm_content": "",
   "gclid": "", "fbclid": "", "page_url": "https://…/?utm_source=facebook", "referrer": "",
-  "user_agent": "…", "timestamp": "2026-10-24T09:30:00.000Z"
+  "user_agent": "…", "timestamp": "2026-10-24T09:30:00.000Z", "date": "10/24/2026", "time": "03:00 PM"
 }
 ```
 
@@ -71,7 +71,7 @@ Without `FORM_ENDPOINT` or Resend, `/api/lead` **logs** leads in development and
 
 **Make / Zapier**: create a "Custom webhook" / "Catch Hook" trigger, paste its URL into `FORM_ENDPOINT`, send one test lead, then map the fields to your CRM / Sheet / WhatsApp alert.
 
-**Existing cPanel deployment**: apply `scripts/update-lead-prices.sql` in the Supabase SQL editor and deploy the updated local `lead.php` to `public_html/api/ashok-height/lead.php` before uploading the new landing page. The PHP file uses the existing backend credentials. In Pabbly, the Google Sheets action should map `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` from the webhook's corresponding top-level fields.
+**Existing cPanel deployment**: apply `scripts/update-lead-prices.sql` in the Supabase SQL editor and deploy the updated local `lead.php` to `public_html/api/ashok-height/lead.php` before uploading the new landing page. The PHP file uses the existing backend credentials. In Pabbly, the Google Sheets action should map `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `date` (MM/DD/YYYY) and `time` (12-hour AM/PM, Asia/Kolkata) from the webhook's corresponding top-level fields.
 
 Test locally:
 ```bash

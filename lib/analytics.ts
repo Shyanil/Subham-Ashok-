@@ -23,7 +23,8 @@ export function track(event: TrackEvent, params: Params = {}) {
   if (typeof window === 'undefined') return;
   const payload = { event, ...params };
   (window.dataLayer ??= []).push(payload);
-  window.gtag?.('event', event, params);
+  // Optional direct GA4 uses its own queue so GTM processes each event only once.
+  if (process.env.NEXT_PUBLIC_GA4_ID) window.gtag?.('event', event, params);
   const meta = META_EVENT[event];
   if (meta) window.fbq?.('track', meta, params);
   if (process.env.NODE_ENV !== 'production') console.debug('[track]', payload);

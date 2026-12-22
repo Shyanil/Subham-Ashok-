@@ -44,7 +44,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-IN" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
-        <script id="google-tag-manager" dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());(function(w,d,s,l,i){w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-NS9GJ7VZ');` }} />
+        <script id="google-tag-manager" dangerouslySetInnerHTML={{ __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-NS9GJ7VZ');` }} />
+        {GA4 && <script id="ga4-data-layer" dangerouslySetInnerHTML={{ __html: `window.ga4DataLayer=window.ga4DataLayer||[];window.gtag=function(){window.ga4DataLayer.push(arguments);};window.gtag('js',new Date());` }} />}
       </head>
       <body>
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-NS9GJ7VZ" height="0" width="0" style={{ display: 'none', visibility: 'hidden' }} title="Google Tag Manager" /></noscript>
@@ -64,7 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         {GA4 && (
           <>
-            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4}`} strategy="lazyOnload" />
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4}&l=ga4DataLayer`} strategy="lazyOnload" />
             <Script id="ga4" strategy="lazyOnload">
               {`window.gtag('config','${GA4}');`}
             </Script>

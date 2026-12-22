@@ -70,6 +70,9 @@ export async function POST(request: NextRequest) {
   const { website, meta, ...lead } = parsed.data;
   if (website) return json({ ok: true });
 
+  const receivedAt = new Date();
+  const date = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', month: '2-digit', day: '2-digit', year: 'numeric' }).format(receivedAt);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }).format(receivedAt);
   const payload = {
     project: project.name,
     name: lead.name,
@@ -90,7 +93,9 @@ export async function POST(request: NextRequest) {
     page_url: meta?.page_url ?? '',
     referrer: meta?.referrer ?? '',
     user_agent: request.headers.get('user-agent')?.slice(0, 300) ?? '',
-    timestamp: new Date().toISOString(),
+    timestamp: receivedAt.toISOString(),
+    date,
+    time,
   };
 
   const endpoint = process.env.FORM_ENDPOINT || 'https://subhamgroup.com/api/ashok-height/lead.php';

@@ -28,6 +28,19 @@ await new Promise(resolve => server.listen(3188, '127.0.0.1', resolve));
 const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
 try {
   const page = await browser.newPage();
+  // The static export navigates with a full reload, so retain the GTM events across pages for QA.
+  await page.addInitScript(() => {
+    const layer = window.dataLayer = window.dataLayer || [];
+    const originalPush = layer.push.bind(layer);
+    layer.push = (...items) => {
+      const history = JSON.parse(sessionStorage.getItem('qa_gtm_events') || '[]');
+      for (const item of items) {
+        if (['form_submit', 'thank_you_view', 'generate_lead'].includes(item.event)) history.push(item.event);
+      }
+      sessionStorage.setItem('qa_gtm_events', JSON.stringify(history));
+      return originalPush(...items);
+    };
+  });
   const missing = [];
   const errors = [];
   page.on('response', res => { if (res.url().startsWith('http://127.0.0.1:3188') && res.status() >= 400) missing.push(res.url()); });
@@ -71,7 +84,10 @@ try {
     assert.equal(submittedPayload.meta[key], value);
   }
   assert.equal(events.filter(x => x.event === 'generate_lead').length, 1);
+  assert.equal(events.filter(x => x.event === 'thank_you_view').length, 1);
   assert(events.some(x => x.event === 'generate_lead' && x.path === '/ashok-heights/thank-you'));
+  const trackingHistory = await page.evaluate(() => JSON.parse(sessionStorage.getItem('qa_gtm_events')));
+  assert.deepEqual(trackingHistory, ['form_submit', 'thank_you_view', 'generate_lead']);
   await page.reload({ waitUntil: 'networkidle' });
   const repeated = await page.evaluate(() => window.dataLayer.filter(x => x.event === 'generate_lead').length);
   assert.equal(repeated, 0);
